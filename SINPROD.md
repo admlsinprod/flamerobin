@@ -43,6 +43,31 @@ A primeira configuracao compila as dependencias e demora. Sempre usar diretorio
 `build` limpo ao reconfigurar. Se faltar o pacote `fb-cpp`, o toolchain do vcpkg nao
 foi ativado (ver "Troubleshooting" no `BUILD.md`).
 
+## Versao de teste de uma task
+
+Push numa branch `SINPROD-*` dispara `.github/workflows/sinprod-task-build.yml`: compila,
+roda os testes da task e publica o zip como **pre-release** (`task-SINPROD-XXXX-...`), sem
+marcar "Latest". O release oficial continua saindo so do push na `sinprod`. Cada branch
+guarda os 3 pre-releases mais recentes.
+
+## Abas de SQL salvas por base (SINPROD-9240)
+
+- "Execute SQL statements" abre o SQL Editor com as abas da base. Cada aba e um arquivo
+  `.sql` (UTF-8) em `<user home>\queries\<id da base>\` (`%LOCALAPPDATA%\flamerobin` por
+  padrao), com ordem e aba ativa em `_tabs.txt`. O id e o `<id>` da base no
+  `fr_databases.conf`, o mesmo do historico.
+- O texto e salvo sozinho 1,5 s depois de parar de digitar, ao trocar de aba, ao trocar de
+  base no seletor da barra e ao fechar a janela. Ctrl+S salva na hora; "Save as" continua
+  gravando um `.sql` avulso.
+- Uma janela por base: o menu reabre a janela que ja tem as abas. Outra instancia do
+  FlameRobin com a mesma base aberta recebe aviso e abre o editor sem abas.
+- Fechar aba pede confirmacao e move o arquivo para `_closed\` (recuperavel).
+- Abas do IBExpert: botao direito na barra de abas > "Import tabs from folder..." e escolher
+  a pasta com os `.sql` da base (arquivo que nao e UTF-8 valido e lido como Windows-1252).
+- Desligar: Preferences > SQL Editor > "Keep the queries of each database in saved tabs".
+- Implementacao: `src/core/SavedQueryStore` (disco, com teste `saved_query_store_test`) e
+  `src/gui/SqlQueryTabs` (barra de abas; um documento do Scintilla por aba).
+
 ## Pendencias de validacao (nada disso foi testado ainda)
 
 - Conectar na sinpdados e na BASESQL (Firebird 5, `192.168.0.151`).

@@ -49,12 +49,15 @@ class Database;
 class DataGrid;
 class ExecuteSqlFrame;
 
+class SqlQueryTabs;
+
 class SqlEditor: public SearchableEditor
 {
-private:
-    void setup();
 public:
     SqlEditor(wxWindow *parent, wxWindowID id);
+    // also applies the settings Scintilla keeps per document, so it is
+    // called for every new document of the saved query tabs
+    void setup();
     void markText(int start, int end);
     void highlightText(int start, int end);
     void clearHighlights();
@@ -79,7 +82,16 @@ public:
         long style = wxDEFAULT_FRAME_STYLE);
 
     bool loadSqlFile(const wxString& filename);
+    // File > Open and dropped files: a new tab when the saved query tabs
+    // are open, otherwise the same as loadSqlFile()
+    bool openSqlFile(const wxString& filename);
     bool setSql(wxString sql);
+
+    // Shows the saved query tabs of the database (one tab strip per
+    // database, kept in <user home>/queries/<database id>/).
+    bool openSavedQueries();
+    bool hasSavedQueriesFor(const Database* db) const;
+    static ExecuteSqlFrame* findSavedQueriesFrame(const Database* db);
 
 
     void executeAllStatements(bool autoExecute = false);
@@ -319,6 +331,9 @@ protected:
     std::vector<DatabasePtr> availableDatabasesM;
     void populateConnectionSwitcher();
     void OnConnectionSwitcherSelect(wxCommandEvent& event);
+
+    SqlQueryTabs* queryTabsM;
+    void onQueryTabDocument(bool created);
 
     wxSplitterWindow* splitter_window_1;
     SqlEditor* styled_text_ctrl_sql;

@@ -63,6 +63,7 @@
 #include "gui/EditBlobDialog.h"
 #include "gui/ExecuteSql.h"
 #include "gui/ExecuteSqlFrame.h"
+#include "gui/SqlQueryTabs.h"
 #include "sql/SqlTokenizer.h"
 #include "engine/db/fbcpp/FbCppDatabase.h"
 #include "engine/db/fbcpp/FbCppTransaction.h"
@@ -154,7 +155,7 @@ wxDragResult SqlEditorDropTarget::OnData(wxCoord x, wxCoord y,
 bool SqlEditorDropTarget::OnDropFiles(wxCoord, wxCoord,
     const wxArrayString& filenames)
 {
-    return (filenames.GetCount() == 1 && frameM->loadSqlFile(filenames[0]));
+    return (filenames.GetCount() == 1 && frameM->openSqlFile(filenames[0]));
 }
 
 // TODO: This needs to be reworked to use the tokenizer
@@ -570,6 +571,7 @@ ExecuteSqlFrame::ExecuteSqlFrame(wxWindow* WXUNUSED(parent), int id,
     serverPtrM = databasePtrM->getServer();
 
     loadingM = true;
+    queryTabsM = nullptr;
     sashPositionM = 0;
     updateEditorCaretPosM = true;
     updateFrameTitleM = true;
@@ -606,6 +608,10 @@ ExecuteSqlFrame::ExecuteSqlFrame(wxWindow* WXUNUSED(parent), int id,
 
     splitter_window_1 = new wxSplitterWindow(panel_contents, -1);
     styled_text_ctrl_sql = new SqlEditor(splitter_window_1, ID_stc_sql);
+
+    // hidden until openSavedQueries() is called
+    queryTabsM = new SqlQueryTabs(panel_contents, styled_text_ctrl_sql,
+        [this](bool created) { onQueryTabDocument(created); });
 
     //Fold
     //styled_text_ctrl_sql->Bind(wxEVT_STC_MARGINCLICK, &ExecuteSqlFrame::onMarginClick, this);
@@ -1012,6 +1018,7 @@ void ExecuteSqlFrame::do_layout()
     // splitter is only control in panel_contents
     wxBoxSizer* sizerContents = new wxBoxSizer(wxVERTICAL);
     sizerContents->Add(panel_env_banner, 0, wxEXPAND);
+    sizerContents->Add(queryTabsM, 0, wxEXPAND);
     sizerContents->Add(splitter_window_1, 1, wxEXPAND);
     panel_contents->SetSizer(sizerContents);
     sizerContents->Fit(this);
@@ -1047,6 +1054,10 @@ void ExecuteSqlFrame::updateEnvironmentBanner()
 
 bool ExecuteSqlFrame::doCanClose()
 {
+    // the saved query tabs need no question: they are always saved
+    if (queryTabsM && queryTabsM->isOpen())
+        queryTabsM->saveActive();
+
     bool saveFile = false;
     if (filenameM.IsOk() && styled_text_ctrl_sql->GetModify())
     {
@@ -1082,6 +1093,11 @@ bool ExecuteSqlFrame::doCanClose()
 
 void ExecuteSqlFrame::doBeforeDestroy()
 {
+    // saves the active tab and releases the tab documents while the editor
+    // still exists
+    if (queryTabsM)
+        queryTabsM->close();
+
     // prevent editor from updating the invalid dataset
     if (grid_data->IsCellEditControlEnabled())
         grid_data->EnableCellEditControl(false);
@@ -1439,6 +1455,8 @@ void ExecuteSqlFrame::OnSqlEditCharAdded(wxStyledTextEvent& event)
 void ExecuteSqlFrame::OnSqlEditChanged(wxStyledTextEvent& WXUNUSED(event))
 {
     updateFrameTitleM = true;
+    if (queryTabsM)
+        queryTabsM->editorChanged();
 }
 
 void ExecuteSqlFrame::autoCompleteColumns(int pos, int len)
@@ -1651,11 +1669,22 @@ void ExecuteSqlFrame::OnMenuOpen(wxCommandEvent& WXUNUSED(event))
         _("SQL script files (*.sql)|*.sql|All files (*.*)|*.*"),
         wxFD_OPEN | wxFD_CHANGE_DIR);
     if (wxID_OK == fd.ShowModal())
-        loadSqlFile(fd.GetPath());
+        openSqlFile(fd.GetPath());
 }
 
 void ExecuteSqlFrame::OnMenuSaveOrSaveAs(wxCommandEvent& event)
 {
+    // Save of a saved query tab (no file of its own): the tab is already
+    // saved automatically, Save only makes it immediate. Save As still
+    // writes a .sql file.
+    if (event.GetId() == wxID_SAVE && !filenameM.IsOk()
+        && queryTabsM && queryTabsM->isOpen())
+    {
+        if (queryTabsM->saveActive())
+            statusbar_1->SetStatusText(_("Query saved"), 2);
+        return;
+    }
+
     wxString filename(filenameM.GetFullPath());
     if (event.GetId() == wxID_SAVEAS || !filenameM.IsOk())
     {
@@ -2962,6 +2991,14 @@ void ExecuteSqlFrame::OnConnectionSwitcherSelect(wxCommandEvent& WXUNUSED(event)
     if (!databaseM->getIsVolative())
         databaseM->attachObserver(this, false);
 
+    // the saved query tabs belong to a database: save the ones of the
+    // previous database and show the ones of the new database
+    if (queryTabsM && queryTabsM->isOpen())
+    {
+        queryTabsM->close();
+        openSavedQueries();
+    }
+
     updateEnvironmentBanner();
     setKeywords();
     updateFilterCountLabel();
@@ -3033,6 +3070,79 @@ bool ExecuteSqlFrame::loadSqlFile(const wxString& filename)
     filenameModificationTimeM = wxFileName(filenameM).GetModificationTime();
     updateFrameTitleM = true;
     return true;
+}
+
+bool ExecuteSqlFrame::openSqlFile(const wxString& filename)
+{
+    if (!queryTabsM || !queryTabsM->isOpen())
+        return loadSqlFile(filename);
+
+    // with saved query tabs the file becomes a new tab, so the text of the
+    // active tab is not replaced
+    wxString text;
+    if (!SavedQueryStore::readTextFile(filename, text))
+        return false;
+    queryTabsM->addTab(wxFileName(filename).GetName(), text);
+    return true;
+}
+
+bool ExecuteSqlFrame::openSavedQueries()
+{
+    if (!queryTabsM || !databaseM || databaseM->getIsVolative())
+        return false;
+    if (!config().get("sqlEditorSavedQueryTabs", true))
+        return false;
+
+    wxString directory(config().getUserHomePath() + "queries"
+        + wxFileName::GetPathSeparator() + databaseM->getId());
+    wxString error;
+    if (!queryTabsM->open(directory, error))
+    {
+        wxMessageBox(error, _("Saved queries"), wxOK | wxICON_INFORMATION,
+            this);
+        return false;
+    }
+    updateFrameTitleM = true;
+    return true;
+}
+
+bool ExecuteSqlFrame::hasSavedQueriesFor(const Database* db) const
+{
+    return db && databaseM == db && queryTabsM && queryTabsM->isOpen();
+}
+
+ExecuteSqlFrame* ExecuteSqlFrame::findSavedQueriesFrame(const Database* db)
+{
+    for (wxWindowList::compatibility_iterator node = wxTopLevelWindows.GetFirst();
+        node; node = node->GetNext())
+    {
+        ExecuteSqlFrame* frame = dynamic_cast<ExecuteSqlFrame*>(node->GetData());
+        if (frame && !frame->IsBeingDeleted() && frame->hasSavedQueriesFor(db))
+            return frame;
+    }
+    return nullptr;
+}
+
+void ExecuteSqlFrame::onQueryTabDocument(bool created)
+{
+    if (created)
+    {
+        // lexer, keywords, tab width and word characters are kept by
+        // Scintilla in the document, not in the editor
+        styled_text_ctrl_sql->setup();
+        if (databaseM && !databaseM->getIsVolative())
+        {
+            styled_text_ctrl_sql->setKeywords(databaseM->getODSMajor(),
+                databaseM->getODSMinor());
+        }
+        return;
+    }
+
+    // a file opened or saved with File > Open / Save belongs to the tab
+    // that was active then
+    filenameM = wxFileName();
+    filenameModificationTimeM = wxDateTime();
+    updateFrameTitleM = true;
 }
 
 //! enable/disable and show/hide controls depending of transaction status
@@ -4582,6 +4692,12 @@ void ExecuteSqlFrame::updateFrameTitle()
         if (styled_text_ctrl_sql->GetModify())
             title += "*";
         SetTitle(title);
+        return;
+    }
+
+    if (queryTabsM && queryTabsM->isOpen() && databaseM)
+    {
+        SetTitle(queryTabsM->getActiveName() + " - " + databaseM->getName_());
         return;
     }
 

@@ -331,6 +331,12 @@
                 </setting>
             </enables>
         </setting>
+        <setting type="checkbox">
+            <caption>Keep the queries of each database in saved tabs</caption>
+            <description>The SQL editor opened with "Execute SQL statements" shows the saved tabs of the database. The text of each tab is saved automatically, even if it is not executed, and comes back the next time the database is opened.</description>
+            <key>sqlEditorSavedQueryTabs</key>
+            <default>1</default>
+        </setting>
         <setting type="int">
             <caption>Tab size</caption>
             <key>sqlEditorTabSize</key>

@@ -173,6 +173,7 @@ list(APPEND SOURCE_LIST
         ${SOURCEDIR}/core/VectorHelper.cpp
         ${SOURCEDIR}/core/Observer.cpp
         ${SOURCEDIR}/core/ProgressIndicator.cpp
+        ${SOURCEDIR}/core/SavedQueryStore.cpp
         ${SOURCEDIR}/core/StringUtils.cpp
         ${SOURCEDIR}/core/Subject.cpp
         ${SOURCEDIR}/core/TemplateProcessor.cpp
@@ -205,6 +206,7 @@ list(APPEND SOURCE_LIST
         ${SOURCEDIR}/gui/EventWatcherFrame.cpp
         ${SOURCEDIR}/gui/ExecuteSql.cpp
         ${SOURCEDIR}/gui/ExecuteSqlFrame.cpp
+        ${SOURCEDIR}/gui/SqlQueryTabs.cpp
         ${SOURCEDIR}/gui/ExecuteRoutineDialog.cpp
         ${SOURCEDIR}/gui/FieldPropertiesDialog.cpp
         ${SOURCEDIR}/gui/FindDialog.cpp
@@ -338,6 +340,7 @@ list(APPEND HEADER_LIST
         ${SOURCEDIR}/core/StringUtils.h
         ${SOURCEDIR}/core/Subject.h
         ${SOURCEDIR}/core/TemplateProcessor.h
+        ${SOURCEDIR}/core/SavedQueryStore.h
         ${SOURCEDIR}/core/URIProcessor.h
         ${SOURCEDIR}/core/Visitor.h
         ${SOURCEDIR}/engine/MetadataLoader.h
@@ -361,6 +364,7 @@ list(APPEND HEADER_LIST
         ${SOURCEDIR}/gui/EventWatcherFrame.h
         ${SOURCEDIR}/gui/ExecuteSql.h
         ${SOURCEDIR}/gui/ExecuteSqlFrame.h
+        ${SOURCEDIR}/gui/SqlQueryTabs.h
         ${SOURCEDIR}/gui/FieldPropertiesDialog.h
         ${SOURCEDIR}/gui/FindDialog.h
         ${SOURCEDIR}/gui/FRLayoutConfig.h
@@ -1155,6 +1159,13 @@ add_executable(uri_processor_test
 )
 target_link_libraries(uri_processor_test ${wxWidgets_LIBRARIES} ${FR_LIBS})
 add_test(NAME uri_processor_test COMMAND uri_processor_test)
+
+add_executable(saved_query_store_test
+    ${SOURCEDIR}/core/SavedQueryStoreTest.cpp
+    ${SOURCEDIR}/core/SavedQueryStore.cpp
+)
+target_link_libraries(saved_query_store_test ${wxWidgets_LIBRARIES})
+add_test(NAME saved_query_store_test COMMAND saved_query_store_test)
 
 
 if (APPLE)
