@@ -213,8 +213,13 @@ void SqlQueryTabs::activate(int index)
     if (index < 0 || index >= int(tabsM.size()) || index == activeM)
         return;
     bool changed = activeM >= 0;
-    if (changed)
-        saveActive();
+    // stays on the tab whose text could not be written, it would be lost
+    // when the tabs are closed
+    if (changed && !saveActive())
+    {
+        notebookM->ChangeSelection(activeM);
+        return;
+    }
 
     bool ignoring = ignoreEventsM;
     ignoreEventsM = true;
@@ -391,6 +396,8 @@ void SqlQueryTabs::closeTab(int index)
         newTab();
     if (index == activeM)
         activate(index + 1 < int(tabsM.size()) ? index + 1 : index - 1);
+    if (index == activeM)
+        return;    // its text could not be saved
 
     storeM->remove(name);
     void* document = tabsM[index].document;

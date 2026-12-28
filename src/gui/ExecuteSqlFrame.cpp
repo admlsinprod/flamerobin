@@ -1057,9 +1057,15 @@ void ExecuteSqlFrame::updateEnvironmentBanner()
 
 bool ExecuteSqlFrame::doCanClose()
 {
-    // the saved query tabs need no question: they are always saved
-    if (queryTabsM && queryTabsM->isOpen())
-        queryTabsM->saveActive();
+    // the saved query tabs need no question: they are always saved, unless
+    // the file can't be written
+    if (queryTabsM && queryTabsM->isOpen() && !queryTabsM->saveActive()
+        && ::wxMessageBox(_("The text of the current tab could not be saved. Close anyway and lose it?"),
+            _("Saved queries"), wxYES_NO | wxNO_DEFAULT | wxICON_WARNING,
+            this) != wxYES)
+    {
+        return false;
+    }
 
     bool saveFile = false;
     if (filenameM.IsOk() && styled_text_ctrl_sql->GetModify())
@@ -2949,6 +2955,37 @@ void ExecuteSqlFrame::OnConnectionSwitcherSelect(wxCommandEvent& WXUNUSED(event)
     if (!newDbPtr || newDbPtr.get() == databaseM)
         return;
 
+    // closing the tabs releases their text, so it has to be on disk
+    if (queryTabsM->isOpen() && !queryTabsM->saveActive())
+    {
+        ::wxMessageBox(_("The text of the current tab could not be saved, so the database was not changed."),
+            _("Switch Database Connection"), wxOK | wxICON_WARNING, this);
+        populateConnectionSwitcher();
+        return;
+    }
+
+    // connect before anything else: if it fails, the window, its tabs and
+    // its transaction stay as they are
+    if (!newDbPtr->isConnected())
+    {
+        try
+        {
+            // uses the decrypted saved password, or asks for it
+            if (!connectDatabase(newDbPtr.get(), this)
+                || !newDbPtr->isConnected())
+            {
+                populateConnectionSwitcher();
+                return;
+            }
+        }
+        catch (const std::exception& e)
+        {
+            ::wxMessageBox(wxString::FromUTF8(e.what()), _("Connection Failed"), wxOK | wxICON_ERROR, this);
+            populateConnectionSwitcher();
+            return;
+        }
+    }
+
     if (isTransactionStarted())
     {
         int res = ::wxMessageBox(
@@ -2968,26 +3005,8 @@ void ExecuteSqlFrame::OnConnectionSwitcherSelect(wxCommandEvent& WXUNUSED(event)
             return;
         }
         if (closing)
-            return;
-    }
-
-    // connect before switching: if it fails the window stays as it is
-    if (!newDbPtr->isConnected())
-    {
-        try
         {
-            // uses the decrypted saved password, or asks for it
-            if (!connectDatabase(newDbPtr.get(), this)
-                || !newDbPtr->isConnected())
-            {
-                populateConnectionSwitcher();
-                return;
-            }
-        }
-        catch (const std::exception& e)
-        {
-            ::wxMessageBox(wxString::FromUTF8(e.what()), _("Connection Failed"), wxOK | wxICON_ERROR, this);
-            populateConnectionSwitcher();
+            populateConnectionSwitcher();    // closing may be canceled
             return;
         }
     }
