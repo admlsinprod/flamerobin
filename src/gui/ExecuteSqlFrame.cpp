@@ -2986,6 +2986,10 @@ void ExecuteSqlFrame::OnConnectionSwitcherSelect(wxCommandEvent& WXUNUSED(event)
         }
     }
 
+    // a value still being edited belongs to the transaction asked about below
+    if (grid_data->IsCellEditControlEnabled())
+        grid_data->EnableCellEditControl(false);
+
     if (isTransactionStarted())
     {
         int res = ::wxMessageBox(
@@ -3035,7 +3039,9 @@ void ExecuteSqlFrame::useDatabase(DatabasePtr newDbPtr)
 
     // detaching calls subjectRemoved(), which closes the window if it still
     // points to that database, so databaseM has to change first
-    Database* previous = databaseM;
+    // the window may hold the only reference to the old database (volatile
+    // database of the Omni SQL Editor), so keep one while it is released
+    DatabasePtr previous = databasePtrM;
     databasePtrM = newDbPtr;
     databaseM = newDbPtr.get();
     serverPtrM = databaseM->getServer();

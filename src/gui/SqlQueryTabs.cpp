@@ -215,6 +215,8 @@ void SqlQueryTabs::activate(int index)
     bool changed = activeM >= 0;
     // stays on the tab whose text could not be written, it would be lost
     // when the tabs are closed
+    if (changed)
+        saveErrorShownM = false;    // asked by the user: warn again
     if (changed && !saveActive())
     {
         notebookM->ChangeSelection(activeM);
