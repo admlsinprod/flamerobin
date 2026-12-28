@@ -331,8 +331,11 @@ protected:
     std::vector<DatabasePtr> availableDatabasesM;
     void populateConnectionSwitcher();
     void OnConnectionSwitcherSelect(wxCommandEvent& event);
+    void useDatabase(DatabasePtr newDbPtr);
+    void clearResultGrid();
 
     SqlQueryTabs* queryTabsM;
+    bool savedQueriesWantedM;
     void onQueryTabDocument(bool created);
 
     wxSplitterWindow* splitter_window_1;

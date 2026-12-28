@@ -212,7 +212,8 @@ void SqlQueryTabs::activate(int index)
 {
     if (index < 0 || index >= int(tabsM.size()) || index == activeM)
         return;
-    if (activeM >= 0)
+    bool changed = activeM >= 0;
+    if (changed)
         saveActive();
 
     bool ignoring = ignoreEventsM;
@@ -226,6 +227,8 @@ void SqlQueryTabs::activate(int index)
 
     onDocumentM(false);
     saveIndex();
+    if (changed && onTabChangedM)
+        onTabChangedM();
 }
 
 void SqlQueryTabs::appendPage(const wxString& name)

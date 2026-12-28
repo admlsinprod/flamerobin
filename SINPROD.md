@@ -61,6 +61,8 @@ guarda os 3 pre-releases mais recentes.
   gravando um `.sql` avulso.
 - Uma janela por base: o menu reabre a janela que ja tem as abas. Outra instancia do
   FlameRobin com a mesma base aberta recebe aviso e abre o editor sem abas.
+- Ao trocar de aba a grade de resultado e limpa (a transacao aberta continua como esta).
+- Trocar de base no seletor conecta a base nova antes; se falhar, a janela fica como estava.
 - Fechar aba pede confirmacao e move o arquivo para `_closed\` (recuperavel).
 - Abas do IBExpert: botao direito na barra de abas > "Import tabs from folder..." e escolher
   a pasta com os `.sql` da base (arquivo que nao e UTF-8 valido e lido como Windows-1252).

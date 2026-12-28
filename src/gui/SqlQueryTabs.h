@@ -68,6 +68,12 @@ public:
     void close();
     bool isOpen() const { return storeM != nullptr; }
 
+    // called when another tab is shown, not when the tabs are opened
+    void setTabChangedHandler(std::function<void()> handler)
+    {
+        onTabChangedM = handler;
+    }
+
     void addTab(const wxString& name, const wxString& text);
     // to be called on every change of the editor text
     void editorChanged();
@@ -83,6 +89,7 @@ private:
 
     wxStyledTextCtrl* editorM;
     DocumentHandler onDocumentM;
+    std::function<void()> onTabChangedM;
     wxNotebook* notebookM;
     wxButton* buttonAddM;
     std::unique_ptr<SavedQueryStore> storeM;
