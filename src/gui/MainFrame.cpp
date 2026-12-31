@@ -2635,7 +2635,19 @@ void MainFrame::OnMenuExecuteStatements(wxCommandEvent& WXUNUSED(event))
     if (!tryAutoConnectDatabase(db))
         return;
 
-    showSql(this, wxString(_("Execute SQL statements")), db, wxEmptyString);
+    // the saved query tabs of a database live in one window: bring it back
+    ExecuteSqlFrame* existing = ExecuteSqlFrame::findSavedQueriesFrame(db.get());
+    if (existing)
+    {
+        if (existing->IsIconized())
+            existing->Iconize(false);
+        existing->Raise();
+        return;
+    }
+
+    ExecuteSqlFrame* eff = showSql(this, wxString(_("Execute SQL statements")),
+        db, wxEmptyString);
+    eff->openSavedQueries();
 }
 
 const wxString MainFrame::getName() const
